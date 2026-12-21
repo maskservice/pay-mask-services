@@ -41,6 +41,17 @@ try {
             'router_api_url' => $cfg['router_api_url'],
         ]);
     }
+    if ($op === 'catalog' && $method === 'GET') {
+        $live = ChannelRouterClient::fetchLivePlans($cfg);
+        $sendJson(200, [
+            'ok' => true,
+            'channel_id' => $cfg['channel_id'],
+            'domain' => $cfg['domain'],
+            'source' => $live['source'],
+            'plans_sha256' => $live['plans_sha256'],
+            'plans' => $live['plans'],
+        ]);
+    }
     if ($op === 'auth/login' && $method === 'GET') {
         ChannelAuth::beginLogin($cfg, (string)($_GET['plan'] ?? ''));
     }
@@ -62,7 +73,8 @@ try {
     $actor = ChannelAuth::requireUser($cfg);
 
     if ($op === 'plans' && $method === 'GET') {
-        $sendJson(200, ['ok' => true, 'plans' => ChannelConfig::plans()]);
+        $live = ChannelRouterClient::fetchLivePlans($cfg);
+        $sendJson(200, ['ok' => true, 'source' => $live['source'], 'plans' => $live['plans']]);
     }
     if ($op === 'company/lookup') {
         $body = [];
@@ -102,8 +114,9 @@ try {
             $sendJson(400, ['ok' => false, 'error' => 'Wymagane poprawne ciało JSON.']);
         }
         $planId = trim((string)($body['plan_id'] ?? ''));
+        $live = ChannelRouterClient::fetchLivePlans($cfg);
         $selected = null;
-        foreach (ChannelConfig::plans() as $p) {
+        foreach ($live['plans'] as $p) {
             if ($p['id'] === $planId) {
                 $selected = $p;
                 break;
@@ -115,6 +128,14 @@ try {
         $extId = 'ch_' . bin2hex(random_bytes(10));
         $cc = strtoupper(trim((string)($body['buyer_country'] ?? 'PL'))) ?: 'PL';
         $vatId = trim((string)($body['buyer_vat_id'] ?? ''));
+        $buyerStreet = trim((string)($body['buyer_street'] ?? ''));
+        $buyerLine2 = trim((string)($body['buyer_address_line2'] ?? ''));
+        $buyerPostal = trim((string)($body['buyer_postal_code'] ?? ''));
+        $buyerCity = trim((string)($body['buyer_city'] ?? ''));
+        $line1 = trim($buyerStreet . ($buyerLine2 !== '' ? ' ' . $buyerLine2 : ''));
+        $line2 = trim($buyerPostal . ($buyerCity !== '' ? ' ' . $buyerCity : ''));
+        $composedAddress = implode(', ', array_values(array_filter([$line1, $line2], static fn(string $v): bool => $v !== '')));
+        $buyerAddress = $composedAddress !== '' ? $composedAddress : trim((string)($body['buyer_address'] ?? ''));
         $previewRoute = ChannelRouterClient::localGeoFallback($cc, (string)$selected['mode'], (string)$selected['currency'], $vatId);
         $net = (int)$selected['net_minor'];
         $vat = (int)round($net * (((int)$previewRoute['vat_bps']) / 10000));
@@ -132,10 +153,22 @@ try {
             'buyer_country' => $cc,
             'buyer_vat_id' => $vatId,
             'buyer_name' => trim((string)($body['buyer_name'] ?? '')),
-            'buyer_address' => trim((string)($body['buyer_address'] ?? '')),
+            'buyer_street' => $buyerStreet,
+            'buyer_address_line2' => $buyerLine2,
+            'buyer_postal_code' => $buyerPostal,
+            'buyer_city' => $buyerCity,
+            'buyer_address' => $buyerAddress,
+            'return_url' => rtrim((string)$cfg['base_url'], '/') . '/?paid=1&order=' . rawurlencode($extId),
+            'cancel_url' => rtrim((string)$cfg['base_url'], '/') . '/?cancelled=1&order=' . rawurlencode($extId),
         ]);
-        $order = $store->createOrder($actor, $selected, $body + ['external_order_id' => $extId], $routed);
-        $sendJson(200, ['ok' => true, 'order' => $order, 'routing' => $routed]);
+        $order = $store->createOrder($actor, $selected, $body + ['external_order_id' => $extId, 'buyer_address' => $buyerAddress], $routed);
+        $checkoutUrl = trim((string)($routed['intent']['checkout_url'] ?? $routed['checkout_url'] ?? ''));
+        $sendJson(200, [
+            'ok' => true,
+            'checkout_url' => ($checkoutUrl !== '' ? $checkoutUrl : null),
+            'order' => $order,
+            'routing' => $routed,
+        ]);
     }
 
     $sendJson(404, ['ok' => false, 'error' => 'Nieznana operacja API kanału.']);
