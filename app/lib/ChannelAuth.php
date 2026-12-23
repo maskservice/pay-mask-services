@@ -156,13 +156,8 @@ final class ChannelAuth
         exit;
     }
 
-    public static function handleCallback(array $cfg, array $query): string
+    private static function validateCallbackQuery(mixed $flow, array $query, string $issuer): array
     {
-        self::startSession();
-        $issuer = (string)$cfg['personauth_issuer'];
-        $clientId = (string)$cfg['personauth_client_id'];
-        $flow = $_SESSION['oauth_flow'] ?? null;
-        unset($_SESSION['oauth_flow']);
         if (!is_array($flow) || ((int)($flow['exp'] ?? 0)) < time()) {
             throw new RuntimeException('Sesja logowania wygasła.', 403);
         }
@@ -178,41 +173,63 @@ final class ChannelAuth
         if ($code === '' || strlen($code) > 2048 || $iss !== $issuer) {
             throw new RuntimeException('Nieprawidłowy kod autoryzacji.', 403);
         }
+        return ['flow' => $flow, 'code' => $code];
+    }
+
+    private static function fetchVerifiedUserInfo(string $issuer, string $clientId, string $accessToken): array
+    {
+        $info = self::fetchJson($issuer . '/oauth/userinfo', $issuer, null, $accessToken);
+        $email = strtolower(trim((string)($info['email'] ?? '')));
+        if (($info['iss'] ?? '') !== $issuer
+            || ($info['client_id'] ?? '') !== $clientId
+            || ($info['email_verified'] ?? false) !== true
+            || $email === ''
+            || empty($info['sub'])) {
+            throw new RuntimeException('Wymagane zweryfikowane konto PersonAuth.', 403);
+        }
+        return ['sub' => (string)$info['sub'], 'email' => $email];
+    }
+
+    private static function establishUserSession(array $user): void
+    {
+        session_regenerate_id(true);
+        $_SESSION['channel_user'] = [
+            'sub' => $user['sub'],
+            'email' => $user['email'],
+            'exp' => time() + 3600,
+        ];
+        $_SESSION['csrf'] = bin2hex(random_bytes(24));
+    }
+
+    public static function handleCallback(array $cfg, array $query): string
+    {
+        self::startSession();
+        $issuer = (string)$cfg['personauth_issuer'];
+        $clientId = (string)$cfg['personauth_client_id'];
+        $flow = $_SESSION['oauth_flow'] ?? null;
+        unset($_SESSION['oauth_flow']);
+        $validated = self::validateCallbackQuery($flow, $query, $issuer);
         $tokenResp = self::fetchJson($issuer . '/oauth/token', $issuer, [
             'grant_type' => 'authorization_code',
             'client_id' => $clientId,
-            'code' => $code,
+            'code' => $validated['code'],
             'redirect_uri' => $cfg['personauth_redirect_uri'],
-            'code_verifier' => (string)$flow['verifier'],
+            'code_verifier' => (string)$validated['flow']['verifier'],
         ]);
         $accessToken = (string)($tokenResp['access_token'] ?? '');
         if ($accessToken === '') {
             throw new RuntimeException('Brak tokenu dostępu PersonAuth.', 502);
         }
         try {
-            $info = self::fetchJson($issuer . '/oauth/userinfo', $issuer, null, $accessToken);
-            $email = strtolower(trim((string)($info['email'] ?? '')));
-            if (($info['iss'] ?? '') !== $issuer
-                || ($info['client_id'] ?? '') !== $clientId
-                || ($info['email_verified'] ?? false) !== true
-                || $email === ''
-                || empty($info['sub'])) {
-                throw new RuntimeException('Wymagane zweryfikowane konto PersonAuth.', 403);
-            }
-            session_regenerate_id(true);
-            $_SESSION['channel_user'] = [
-                'sub' => (string)$info['sub'],
-                'email' => $email,
-                'exp' => time() + 3600,
-            ];
-            $_SESSION['csrf'] = bin2hex(random_bytes(24));
+            $user = self::fetchVerifiedUserInfo($issuer, $clientId, $accessToken);
+            self::establishUserSession($user);
         } finally {
             try {
                 self::fetchJson($issuer . '/oauth/revoke', $issuer, ['client_id' => $clientId, 'token' => $accessToken]);
             } catch (\Throwable) {
             }
         }
-        return (string)($flow['plan'] ?? '');
+        return (string)($validated['flow']['plan'] ?? '');
     }
 
     public static function logout(): void
