@@ -3,3 +3,12 @@
 *.sqlite-shm
 channel.config.php
 .DS_Store
+
+# Repository-local worktrees and operational state
+/.worktrees/
+/.subactor/recovery/
+/.subactor/leases/
+/.subactor/receipts/
+/.subactor/cache/
+/.subactor/sessions/
+/.subactor/snapshots/
