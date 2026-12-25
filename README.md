@@ -15,3 +15,5 @@ make check      # make test + wellman check
 - [Spis dokumentacji (`docs/README.md`)](docs/README.md)
 - [Katalog błędów (`errors/README.md`)](errors/README.md)
 - [SSOT projektu (`ssot/project.ssot.json`)](ssot/project.ssot.json)
+
+Repository-specific rules for agents: [docs/information/agent-rules.md](docs/information/agent-rules.md).

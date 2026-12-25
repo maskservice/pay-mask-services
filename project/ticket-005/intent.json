@@ -1,0 +1,162 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-005",
+  "summary": "Adopt new-project governance",
+  "workstream": "governance",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-005/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    ".governance/**",
+    ".githooks/**",
+    ".subactor/**",
+    ".cursor/rules/**",
+    ".aider.conf.yml",
+    ".cache",
+    ".gitattributes",
+    ".gitignore",
+    ".github/copilot-instructions.md",
+    ".github/workflows/new-project-governance.yml",
+    ".github/workflows/new-project-branch-hygiene.yml",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    "README.md",
+    "CHANGELOG.md",
+    "project.sh",
+    "project.bat",
+    "project/**",
+    "scripts/install-agent-hosts.sh",
+    "scripts/runtime.sh",
+    "wellmanifest_governance.py",
+    "worktree-guard.yaml",
+    "docs/README.md",
+    "docs/information/agent-rules.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "46970e828266e7f454357db79a188ffa58f7fa92",
+    "targetBranch": "main",
+    "outcome": "maskservice/pay-mask-services is governed by the pinned new-project 0.20.184 package",
+    "nonGoals": [
+      "No change to code or tests.",
+      "No change to the OneDev profile."
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 60,
+    "budgets": {
+      "maxImplementationFiles": 15,
+      "maxAffectedComponents": 3,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Apply the published scaffold migration through the native bootstrap allocation and keep the repository rules in docs.",
+      "components": [
+        {
+          "name": "governance-package",
+          "paths": [
+            "project/TICKETS.md",
+            ".governance/**",
+            ".githooks/**",
+            ".subactor/**",
+            ".cursor/rules/**",
+            ".aider.conf.yml",
+            ".cache",
+            ".gitattributes",
+            ".gitignore",
+            ".github/copilot-instructions.md",
+            ".github/workflows/new-project-governance.yml",
+            ".github/workflows/new-project-branch-hygiene.yml",
+            "AGENTS.md",
+            "CLAUDE.md",
+            "GEMINI.md",
+            "project.sh",
+            "project.bat",
+            "project/**",
+            "scripts/install-agent-hosts.sh",
+            "scripts/runtime.sh",
+            "wellmanifest_governance.py",
+            "worktree-guard.yaml"
+          ]
+        },
+        {
+          "name": "baseline-files",
+          "paths": [
+            "CHANGELOG.md",
+            "TODO.md",
+            "project/ticket-005/**"
+          ]
+        },
+        {
+          "name": "agent-rules",
+          "paths": [
+            "README.md",
+            "docs/README.md",
+            "docs/information/agent-rules.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit; no runtime or data migration is performed."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "The governance check passes."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -m pytest -q"
+        ],
+        "evidence": "The tests pass."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python3 <wellmanifest/docs checkout>/scripts/check.py --root . --base origin/main"
+        ],
+        "evidence": "The documentation check passes."
+      }
+    ],
+    "standardAdoption": {
+      "sourceRepository": "wellmanifest/new-project",
+      "fromRevision": null,
+      "toRevision": "36ed84ec43a5a38a227d37d2340ff2ba533d8058",
+      "managedTargetTakeovers": [
+        {
+          "path": ".governance/standard-packs.json",
+          "baseDigest": "e31c417b3158b33777da3477f1283c19a403f1ae8cf23a691770f64d13f3522e"
+        },
+        {
+          "path": "AGENTS.md",
+          "baseDigest": "5ad5034d8cf7453267af6b620921e19a173029911ee3aa86803a257696e14951"
+        }
+      ]
+    }
+  }
+}
