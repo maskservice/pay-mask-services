@@ -289,7 +289,7 @@ HTML;
         }
       }
       function parseBillingAddress(raw, country) {
-        var text = String(raw || '').replace(/\r?\n+/g, ', ').replace(/\s+/g, ' ').trim();
+        var text = String(raw || '').replace(/\\r?\\n+/g, ', ').replace(/\s+/g, ' ').trim();
         streetIn.value = '';
         aptIn.value = '';
         postalIn.value = '';

@@ -42,6 +42,25 @@ try {
         'portal UI includes NIP toggle, autofill, VAT autocomplete and full EU countries'
     );
 
+    assertCh(preg_match('#<script>(.*)</script>#s', $portalHtml, $scriptMatch) === 1, 'portal UI emits inline script');
+    $portalScript = $scriptMatch[1];
+    assertCh(
+        str_contains($portalScript, '/\\r?\\n+/g') && !str_contains($portalScript, "\r"),
+        'portal inline JS preserves newline regex escapes without raw CR/LF inside regex literal'
+    );
+    if (trim((string)shell_exec('command -v node 2>/dev/null')) !== '') {
+        $proc = proc_open(['node', '--check'], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+        assertCh(is_resource($proc), 'spawn node --check for portal script');
+        fwrite($pipes[0], $portalScript);
+        fclose($pipes[0]);
+        $nodeOut = stream_get_contents($pipes[1]);
+        $nodeErr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $nodeCode = proc_close($proc);
+        assertCh($nodeCode === 0, 'portal inline JS passes node --check: ' . trim($nodeErr . $nodeOut));
+    }
+
     // 2. Geo fallback routing rules (PL / DE VAT-UE / US)
     $pl = ChannelRouterClient::localGeoFallback('PL', 'subscription', 'PLN', '5250001009');
     $de = ChannelRouterClient::localGeoFallback('DE', 'subscription', 'EUR', 'DE123456789');
